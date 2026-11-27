@@ -1,8 +1,8 @@
-"""Render the 26 November 2026 world-news poster: one 1024x1024 image.
+"""Draw the 26 November 2026 world-news poster, one 1024x1024 image.
 
-Drawn from scratch with Pillow. No photos, no templates: the masthead,
-the lead panel with a stylised Gulf scene, three featured cards and the
-33-item world grid are all drawn by this script.
+Everything is drawn from scratch with Pillow: masthead, lead panel with a
+stylised Gulf scene, three featured cards, a 33-item world grid, and a
+footer with a certainty legend. No photos, no templates.
 """
 
 import os
@@ -10,68 +10,70 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS = os.path.join(HERE, "fonts")
-OUT = os.path.join(HERE, "output", "entry.png")
+FONT_DIR = os.path.join(HERE, "fonts")
+OUT_PATH = os.path.join(HERE, "output", "entry.png")
 
-W = 1024
-H = 1024
+W, H = 1024, 1024
 
 NAVY = (14, 27, 51)
-NAVY_SOFT = (24, 44, 78)
+NAVY_CARD = (24, 44, 78)
 GOLD = (201, 162, 39)
-GOLD_SOFT = (232, 205, 110)
+GOLD_LIGHT = (232, 205, 110)
 PAPER = (247, 243, 234)
 CARD = (255, 255, 255)
 INK = (26, 26, 26)
-MUTED = (92, 92, 92)
+GREY = (92, 92, 92)
+RULE = (210, 205, 190)
 RED = (179, 38, 30)
 GREEN = (30, 122, 52)
 SEA = (16, 42, 74)
-SEA_LIGHT = (38, 84, 128)
+SEA_WAVE = (38, 84, 128)
 SKY = (214, 226, 238)
 
 
-def font(name, size):
-    return ImageFont.truetype(os.path.join(FONTS, name), size)
+def load(name, size):
+    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
 
 
-F_TITLE = font("PlayfairDisplay.ttf", 58)
-F_SUB = font("Inter.ttf", 17)
-F_LEAD_TITLE = font("PlayfairDisplay.ttf", 30)
-F_LEAD_BODY = font("Inter.ttf", 15)
-F_CARD_TITLE = font("DejaVuSans-Bold.ttf", 13)
-F_CARD_BODY = font("Inter.ttf", 12)
-F_GRID = font("Inter.ttf", 11)
-F_FOOT = font("Inter.ttf", 11)
-F_TAG = font("DejaVuSans-Bold.ttf", 11)
+F_MASTHEAD = load("PlayfairDisplay.ttf", 58)
+F_SUB = load("Inter.ttf", 17)
+F_LEAD_HEAD = load("PlayfairDisplay.ttf", 30)
+F_LEAD_BODY = load("Inter.ttf", 15)
+F_NUMBERS = load("DejaVuSans-Bold.ttf", 11)
+F_TAG = load("DejaVuSans-Bold.ttf", 11)
+F_CARD_HEAD = load("DejaVuSans-Bold.ttf", 13)
+F_CARD_BODY = load("Inter.ttf", 12)
+F_GRID = load("Inter.ttf", 11)
+F_FOOT = load("Inter.ttf", 11)
+
+DOT = {"CONFIRMED": GREEN, "REPORTED": GOLD, "RUMORED": RED}
 
 
-def wrap(draw, text, fnt, max_w):
-    """Split text into lines that fit max_w pixels."""
-    words = text.split()
+def wrap(draw, text, font, max_width):
+    """Split text into lines no wider than max_width pixels."""
     lines = []
-    cur = ""
-    for word in words:
-        trial = (cur + " " + word).strip()
-        if draw.textlength(trial, font=fnt) <= max_w:
-            cur = trial
+    current = ""
+    for word in text.split():
+        trial = (current + " " + word).strip()
+        if draw.textlength(trial, font=font) <= max_width:
+            current = trial
         else:
-            if cur:
-                lines.append(cur)
-            cur = word
-    if cur:
-        lines.append(cur)
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
     return lines
 
 
-def shrink_to_fit(draw, text, fnt, max_w, min_size=9):
-    """Return (font, text) shrunk until the text fits max_w."""
-    size = fnt.size
-    name = fnt.path
-    while size > min_size and draw.textlength(text, font=fnt) > max_w:
+def fit(draw, text, font, max_width):
+    """Shrink the font until the text fits max_width (floor 8px)."""
+    size = font.size
+    path = font.path
+    while size > 8 and draw.textlength(text, font=font) > max_width:
         size -= 1
-        fnt = ImageFont.truetype(name, size)
-    return fnt
+        font = ImageFont.truetype(path, size)
+    return font
 
 
 def dot(draw, cx, cy, colour):
@@ -150,45 +152,48 @@ GRID = [
     ("FedEx jet overruns Miami runway, ground stop", "CONFIRMED"),
 ]
 
-DOT_COLOUR = {"CONFIRMED": GREEN, "REPORTED": GOLD, "RUMORED": RED}
-
 
 def draw_scene(draw, x0, y0, x1, y1):
-    """A stylised Gulf strait: sky, sea, two tankers, mine bursts."""
+    """Stylised Gulf strait: pale sky, sun, dark sea, tankers, mines."""
     draw.rectangle([x0, y0, x1, y1], fill=SEA)
     draw.rectangle([x0, y0, x1, y0 + 52], fill=SKY)
-    # sun
-    draw.ellipse([x1 - 78, y0 + 10, x1 - 38, y0 + 50], fill=GOLD_SOFT)
-    # distant shore
-    draw.polygon([(x0, y0 + 52), (x0 + 90, y0 + 30), (x0 + 210, y0 + 52)],
-                 fill=(120, 130, 140))
-    # sea horizon line
+    draw.ellipse([x1 - 78, y0 + 10, x1 - 38, y0 + 50], fill=GOLD_LIGHT)
+    draw.polygon(
+        [(x0, y0 + 52), (x0 + 90, y0 + 30), (x0 + 210, y0 + 52)],
+        fill=(120, 130, 140),
+    )
     draw.line([x0, y0 + 52, x1, y0 + 52], fill=GOLD, width=2)
-    # tanker one (left, listing)
+    # tanker one, listing to the left
     hx, hy = x0 + 18, y0 + 118
-    draw.polygon([(hx, hy), (hx + 130, hy), (hx + 118, hy + 26),
-                  (hx + 12, hy + 26)], fill=(30, 30, 34))
+    draw.polygon(
+        [(hx, hy), (hx + 130, hy), (hx + 118, hy + 26), (hx + 12, hy + 26)],
+        fill=(30, 30, 34),
+    )
     draw.rectangle([hx + 28, hy - 22, hx + 52, hy], fill=(30, 30, 34))
     draw.rectangle([hx + 66, hy - 14, hx + 96, hy], fill=(60, 60, 66))
-    # tanker two (right)
+    # tanker two, further out
     hx2, hy2 = x0 + 168, y0 + 150
-    draw.polygon([(hx2, hy2), (hx2 + 120, hy2), (hx2 + 108, hy2 + 24),
-                  (hx2 + 12, hy2 + 24)], fill=(44, 44, 50))
+    draw.polygon(
+        [(hx2, hy2), (hx2 + 120, hy2), (hx2 + 108, hy2 + 24), (hx2 + 12, hy2 + 24)],
+        fill=(44, 44, 50),
+    )
     draw.rectangle([hx2 + 30, hy2 - 18, hx2 + 52, hy2], fill=(44, 44, 50))
-    # fire bursts
+    # fire bursts above the tankers
     for cx, cy, r in [(hx + 118, hy - 34, 22), (hx2 + 60, hy2 - 30, 17)]:
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(232, 120, 40))
-        draw.ellipse([cx - r // 2, cy - r // 2, cx + r // 2, cy + r // 2],
-                     fill=(250, 200, 80))
-    # mines on the water
+        draw.ellipse(
+            [cx - r // 2, cy - r // 2, cx + r // 2, cy + r // 2],
+            fill=(250, 200, 80),
+        )
+    # sea mines
     for mx, my in [(x0 + 70, y0 + 196), (x0 + 210, y0 + 210), (x0 + 280, y0 + 188)]:
         draw.ellipse([mx - 5, my - 5, mx + 5, my + 5], fill=(20, 20, 24))
         for dx, dy in [(-8, 0), (8, 0), (0, -8), (0, 8)]:
             draw.line([mx, my, mx + dx, my + dy], fill=(20, 20, 24), width=2)
-    # waves
+    # wave arcs
     for wy in (y0 + 176, y0 + 200, y0 + 224):
         for wx in range(x0 + 12, x1 - 30, 46):
-            draw.arc([wx, wy, wx + 30, wy + 12], 180, 360, fill=SEA_LIGHT, width=2)
+            draw.arc([wx, wy, wx + 30, wy + 12], 180, 360, fill=SEA_WAVE, width=2)
     draw.rectangle([x0, y0, x1, y1], outline=NAVY, width=2)
 
 
@@ -199,33 +204,32 @@ def main():
     # ---- masthead ----
     draw.rectangle([0, 0, W, 118], fill=NAVY)
     title = "THE WORLD IN ONE DAY"
-    tw = draw.textlength(title, font=F_TITLE)
-    draw.text(((W - tw) / 2, 14), title, font=F_TITLE, fill=(255, 255, 255))
+    tw = draw.textlength(title, font=F_MASTHEAD)
+    draw.text(((W - tw) / 2, 14), title, font=F_MASTHEAD, fill=(255, 255, 255))
     sub = "26 NOVEMBER 2026  \u2022  40 STORIES  \u2022  ONE IMAGE"
     sw = draw.textlength(sub, font=F_SUB)
-    draw.text(((W - sw) / 2, 82), sub, font=F_SUB, fill=GOLD_SOFT)
+    draw.text(((W - sw) / 2, 82), sub, font=F_SUB, fill=GOLD_LIGHT)
     draw.line([28, 112, W - 28, 112], fill=GOLD, width=2)
 
     # ---- lead panel ----
     lx, ly, lw = 28, 134, 600
-    draw.rectangle([lx, ly, lx + lw, ly + 292], fill=CARD, outline=(210, 205, 190), width=1)
+    draw.rectangle([lx, ly, lx + lw, ly + 292], fill=CARD, outline=RULE, width=1)
     draw.rectangle([lx, ly, lx + 8, ly + 292], fill=RED)
     draw.text((lx + 26, ly + 12), "GULF ON FIRE: THE WAR SPREADS",
-              font=F_LEAD_TITLE, fill=NAVY)
+              font=F_LEAD_HEAD, fill=NAVY)
     draw.line([lx + 26, ly + 52, lx + lw - 20, ly + 52], fill=GOLD, width=2)
     y = ly + 64
     for text, level in LEAD:
-        dot(draw, lx + 34, y + 8, DOT_COLOUR[level])
-        lines = wrap(draw, text, F_LEAD_BODY, lw - 70)
-        for ln in lines:
+        dot(draw, lx + 34, y + 8, DOT[level])
+        for ln in wrap(draw, text, F_LEAD_BODY, lw - 70):
             draw.text((lx + 48, y), ln, font=F_LEAD_BODY, fill=INK)
             y += 19
         y += 12
-    # numbers strip at the bottom of the lead panel
     draw.line([lx + 26, ly + 240, lx + lw - 20, ly + 240], fill=GOLD, width=2)
     nums = "$91+ BRENT  \u2022  2 TANKERS HIT  \u2022  ~1M HOMES DARK  \u2022  DOW 50,182.95"
-    draw.text((lx + 26, ly + 252), nums, font=F_TAG, fill=NAVY)
-    # scene on the right of the lead
+    draw.text((lx + 26, ly + 252), nums, font=F_NUMBERS, fill=NAVY)
+
+    # ---- Gulf scene ----
     draw_scene(draw, lx + lw + 16, ly, W - 28, ly + 292)
 
     # ---- featured cards ----
@@ -233,14 +237,12 @@ def main():
     cw = (W - 56 - 2 * gap) // 3
     for i, (tag, head, body) in enumerate(CARDS):
         x0 = 28 + i * (cw + gap)
-        draw.rectangle([x0, cy0, x0 + cw, cy0 + ch], fill=CARD,
-                       outline=(210, 205, 190), width=1)
-        draw.rectangle([x0, cy0, x0 + cw, cy0 + 26], fill=NAVY_SOFT)
-        draw.text((x0 + 12, cy0 + 6), tag, font=F_TAG, fill=GOLD_SOFT)
-        head_lines = wrap(draw, head, F_CARD_TITLE, cw - 24)
+        draw.rectangle([x0, cy0, x0 + cw, cy0 + ch], fill=CARD, outline=RULE, width=1)
+        draw.rectangle([x0, cy0, x0 + cw, cy0 + 26], fill=NAVY_CARD)
+        draw.text((x0 + 12, cy0 + 6), tag, font=F_TAG, fill=GOLD_LIGHT)
         hy = cy0 + 36
-        for ln in head_lines:
-            draw.text((x0 + 12, hy), ln, font=F_CARD_TITLE, fill=NAVY)
+        for ln in wrap(draw, head, F_CARD_HEAD, cw - 24):
+            draw.text((x0 + 12, hy), ln, font=F_CARD_HEAD, fill=NAVY)
             hy += 16
         by = hy + 4
         for ln in wrap(draw, body, F_CARD_BODY, cw - 24):
@@ -252,31 +254,29 @@ def main():
     draw.text((28, gy), "THE REST OF THE WORLD", font=F_TAG, fill=NAVY)
     draw.line([28, gy + 20, W - 28, gy + 20], fill=GOLD, width=2)
     col_w = (W - 56) // 3
-    row_h = 30
     for idx, (text, level) in enumerate(GRID):
-        col = idx % 3
-        row = idx // 3
+        col, row = idx % 3, idx // 3
         x0 = 28 + col * col_w
-        yy = gy + 30 + row * row_h
-        dot(draw, x0 + 5, yy + 6, DOT_COLOUR[level])
-        fnt = shrink_to_fit(draw, text, F_GRID, col_w - 22)
+        yy = gy + 30 + row * 30
+        dot(draw, x0 + 5, yy + 6, DOT[level])
+        fnt = fit(draw, text, F_GRID, col_w - 22)
         draw.text((x0 + 16, yy), text, font=fnt, fill=INK)
 
     # ---- footer ----
     fy = 982
-    draw.line([28, fy, W - 28, fy], fill=(210, 205, 190), width=1)
-    lx2 = 28
+    draw.line([28, fy, W - 28, fy], fill=RULE, width=1)
+    fx = 28
     for label, colour in [("CONFIRMED", GREEN), ("REPORTED", GOLD), ("RUMORED", RED)]:
-        dot(draw, lx2 + 5, fy + 16, colour)
-        draw.text((lx2 + 14, fy + 9), label, font=F_FOOT, fill=MUTED)
-        lx2 += 14 + int(draw.textlength(label, font=F_FOOT)) + 26
+        dot(draw, fx + 5, fy + 16, colour)
+        draw.text((fx + 14, fy + 9), label, font=F_FOOT, fill=GREY)
+        fx += 14 + int(draw.textlength(label, font=F_FOOT)) + 26
     foot_r = "Sources: Reuters, Al Jazeera, BBC, DW, NPR  \u2022  26 Nov 2026"
     fw = draw.textlength(foot_r, font=F_FOOT)
-    draw.text((W - 28 - fw, fy + 9), foot_r, font=F_FOOT, fill=MUTED)
+    draw.text((W - 28 - fw, fy + 9), foot_r, font=F_FOOT, fill=GREY)
 
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    img.save(OUT, "PNG")
-    print("saved", OUT, img.size)
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+    img.save(OUT_PATH, "PNG")
+    print("saved", OUT_PATH, img.size)
 
 
 if __name__ == "__main__":
